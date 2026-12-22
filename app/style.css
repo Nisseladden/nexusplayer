@@ -37,3 +37,19 @@ body.nexusTheatre{background:#050811;overflow:hidden}body.nexusTheatre .shell{di
 #stream-emote-toggle{font-size:18px;flex:none}
 
 .streamStage{background:#070a12}.streamHero{background:linear-gradient(110deg,#152b39,#171e33)}.streamStage .streamEmpty h2{margin:8px 0}.streamGrid{max-width:100%}
+
+/* Video-only mode fills the existing app viewport, not the monitor. */
+body.nexusVideoOnly{margin:0;padding:0;overflow:hidden;background:#000}
+body.nexusVideoOnly .streamVideoOnly{position:fixed;inset:0;width:100%;height:100%;padding:0;margin:0;background:#000;overflow:hidden;display:block}
+.streamVideoOnly .streamHero,.streamVideoOnly .streamAccount,.streamVideoOnly .streamControls,.streamVideoOnly .streamChat,.streamVideoOnly .streamCinemaControls{display:none!important}
+.streamVideoOnly .streamGrid{display:block;position:absolute;inset:0;width:100%;height:100%;min-height:0!important;gap:0;margin:0;overflow:hidden}
+.streamVideoOnly .streamStage{position:absolute;inset:0;width:100%;height:100%;min-height:0!important;aspect-ratio:auto!important;border:0;border-radius:0;background:#000}
+.streamVideoOnly .streamStage video,.streamVideoOnly .streamStage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain;background:#000}
+.streamVideoExit{position:absolute;top:9px;right:9px;z-index:20;width:34px;height:34px;display:grid;place-items:center;padding:0;font-size:21px;line-height:1;background:#111c28d9;color:#fff;border:1px solid #657a8b90;border-radius:7px;opacity:.65;transition:opacity .15s}
+.streamVideoExit:hover,.streamVideoExit:focus-visible{opacity:1;border-color:#59d8d2}
+
+.streamUpdate{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid #293a4b}.streamUpdate button{padding:7px 11px;font-size:12px}.streamUpdate small{font-size:12px;color:#9fb0c5}
+
+.streamVersion{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 7px;border:1px solid #33666e;border-radius:6px;color:#74e4d9;background:#143139;font-size:11px;font-weight:650;letter-spacing:.04em}
+
+.streamHeroTitle h1:before{background:#071b38;border-color:#235c9f;color:#54b9ff}

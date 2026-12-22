@@ -16,10 +16,10 @@ internal sealed class StreamingBridge {
     volatile bool closed;
     static string Find(string exe){
         var roots=new List<string>();
-        string bundle=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tools","streamlink");
+        string bundle=Path.Combine(UpdateSetup.InstallRoot,"tools","streamlink");
         roots.Add(Path.Combine(bundle,exe=="ffmpeg.exe"?"ffmpeg":"bin"));
         roots.AddRange((Environment.GetEnvironmentVariable("PATH")??"").Split(';'));
-        roots.Add(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tools"));
+        roots.Add(Path.Combine(UpdateSetup.InstallRoot,"tools"));
         roots.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\Streamlink\bin"));
         roots.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Microsoft\WinGet\Links"));
         roots.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"Streamlink\bin"));

@@ -1,0 +1,26 @@
+# Generated app files and optional downloaded engine
+*.exe
+*.dll
+*.pdb
+*.obj
+/tools/
+/bin/
+/obj/
+/dist/
+/node_modules/
+*.zip
+
+# Local profiles, tokens and configuration
+*.dpapi
+*.log
+.env
+.env.*
+/Browser/
+/Streaming/
+/NEXUS-Media-Player/
+
+# Editors
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -25,29 +25,50 @@ internal static class Nexus {
     static volatile bool stopping;
     static string token;
     [STAThread] static void Main() {
-        try { Run(); } catch(Exception e) { MessageBox.Show(e.Message,"NEXUS Media Player",MessageBoxButtons.OK,MessageBoxIcon.Error); }
+        try { if(!UpdateSetup.RedirectToLatest()){Run();UpdateSetup.RestartIfRequested();} } catch(Exception e) { MessageBox.Show(e.Message,"NEXUS Media Player",MessageBoxButtons.OK,MessageBoxIcon.Error); }
+    }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    static extern IntPtr LoadImage(IntPtr instance,string name,uint type,int cx,int cy,uint flags);
+    [DllImport("user32.dll",SetLastError=true)]
+    static extern bool DestroyIcon(IntPtr icon);
+    [DllImport("user32.dll",SetLastError=true)]
+    static extern IntPtr SendMessageTimeout(IntPtr hwnd,uint msg,IntPtr wParam,IntPtr lParam,uint flags,uint timeout,out IntPtr result);
+    static void ApplyWindowIcons(IntPtr hwnd,IntPtr small,IntPtr large){
+        IntPtr ignored;
+        // Apply only to the owned player window, never to other Chrome windows.
+        if(small!=IntPtr.Zero)SendMessageTimeout(hwnd,0x0080,IntPtr.Zero,small,2,250,out ignored);
+        if(large!=IntPtr.Zero)SendMessageTimeout(hwnd,0x0080,new IntPtr(1),large,2,250,out ignored);
     }
     static void Run() {
         Directory.CreateDirectory(Profile);
         if(!File.Exists(Path.Combine(Root,"app","index.html")))throw new Exception("Extract the entire ZIP before launching.");
         listener=new TcpListener(IPAddress.Loopback,Port);
         try{listener.Start();}catch(SocketException){throw new Exception("NEXUS Media Player is already running, or port 47932 is occupied. Close the other player first.");}
-        OwnedProcessGroup browser=null; Process child=null; Thread server=null;
+        OwnedProcessGroup browser=null; Process child=null; Thread server=null; IntPtr smallIcon=IntPtr.Zero,largeIcon=IntPtr.Zero;
         try{
             byte[] data=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(data);token=BitConverter.ToString(data).Replace("-","").ToLowerInvariant();
             server=new Thread(Serve);server.IsBackground=true;server.Start();
             browser=OpenOwnedApp(BaseUrl+"/#"+token,out child);
+            string iconFile=Path.Combine(Root,"source","nexus.ico");
+            smallIcon=LoadImage(IntPtr.Zero,iconFile,1,16,16,0x10);
+            largeIcon=LoadImage(IntPtr.Zero,iconFile,1,48,48,0x10);
+            long nextIconAt=0;int iconAttempts=0;
             var startup=Stopwatch.StartNew();Stopwatch missing=null;IntPtr window=IntPtr.Zero;
             while(!stopping){
-                if(window!=IntPtr.Zero&&browser.HasWindow(window)){missing=null;}
-                else {IntPtr found=browser.FindAppWindow();if(found!=IntPtr.Zero){window=found;missing=null;}
+                if(window!=IntPtr.Zero&&browser.HasWindow(window)){
+                    missing=null;
+                    if(iconAttempts<3&&startup.ElapsedMilliseconds>=nextIconAt){
+                        ApplyWindowIcons(window,smallIcon,largeIcon);iconAttempts++;nextIconAt=startup.ElapsedMilliseconds+900;
+                    }
+                }
+                else {IntPtr found=browser.FindAppWindow();if(found!=IntPtr.Zero){window=found;missing=null;iconAttempts=0;nextIconAt=0;}
                 else if(window==IntPtr.Zero){if(startup.ElapsedMilliseconds>45000||(child.HasExited&&startup.ElapsedMilliseconds>5000))throw new Exception("Could not open the player window.");}
                 else{if(missing==null)missing=Stopwatch.StartNew();if(missing.ElapsedMilliseconds>1600)break;}}
                 Thread.Sleep(200);
             }
         }finally{
-            stopping=true;try{listener.Stop();}catch{}Streaming.Shutdown();Twitch.Shutdown();EngineSetup.Shutdown();
-            if(browser!=null)browser.Dispose();if(child!=null)child.Dispose();if(server!=null)server.Join(750);
+            stopping=true;try{listener.Stop();}catch{}Streaming.Shutdown();Twitch.Shutdown();EngineSetup.Shutdown();UpdateSetup.Shutdown();
+            if(browser!=null)browser.Dispose();if(child!=null)child.Dispose();if(server!=null)server.Join(750);if(smallIcon!=IntPtr.Zero)DestroyIcon(smallIcon);if(largeIcon!=IntPtr.Zero)DestroyIcon(largeIcon);
         }
     }
     static void Serve(){
@@ -75,7 +96,7 @@ internal static class Nexus {
             string path=request[1];
             if(request[0]=="POST") {
                 string origin,ct,cl,encoding;int length;
-                if((path!="/api/streaming"&&path!="/api/twitch"&&path!="/api/engine")||!headers.TryGetValue("X-Nexus-Token",out provided)||provided!=token||
+                if((path!="/api/streaming"&&path!="/api/twitch"&&path!="/api/engine"&&path!="/api/update")||!headers.TryGetValue("X-Nexus-Token",out provided)||provided!=token||
                    (headers.TryGetValue("Sec-Fetch-Site",out fetch)&&fetch!="same-origin")||
                    !headers.TryGetValue("Origin",out origin)||origin!=BaseUrl||
                    !headers.TryGetValue("Content-Type",out ct)||!ct.StartsWith("application/json",StringComparison.OrdinalIgnoreCase)||
@@ -86,10 +107,10 @@ internal static class Nexus {
                 byte[] body=new byte[length];int read=0;
                 while(read<length){int n=stream.Read(body,read,length-read);if(n<=0)return;read+=n;}
                 object result;
-                try{Dictionary<string,object> parsed;try{parsed=Json.DeserializeObject(Encoding.UTF8.GetString(body)) as Dictionary<string,object>;}catch{parsed=null;}if(parsed==null)throw new Exception("Ugyldig forespørsel.");result=path=="/api/streaming"?Streaming.Handle(parsed):path=="/api/twitch"?Twitch.Handle(parsed):EngineSetup.Handle(parsed);}
+                try{Dictionary<string,object> parsed;try{parsed=Json.DeserializeObject(Encoding.UTF8.GetString(body)) as Dictionary<string,object>;}catch{parsed=null;}if(parsed==null)throw new Exception("Ugyldig forespørsel.");result=path=="/api/streaming"?Streaming.Handle(parsed):path=="/api/twitch"?Twitch.Handle(parsed):path=="/api/update"?UpdateSetup.Handle(parsed):EngineSetup.Handle(parsed);}
                 catch(Exception e){result=Result(false,e.Message);}
                 finally{Array.Clear(body,0,body.Length);}
-                Respond(stream,200,"application/json; charset=utf-8",Json.Serialize(result));return;
+                Respond(stream,200,"application/json; charset=utf-8",Json.Serialize(result));if(path=="/api/update"&&UpdateSetup.RestartRequested)stopping=true;return;
             }
             if(path.StartsWith("/stream-media?")) {
                 if(!headers.TryGetValue("X-Nexus-Token",out provided)||provided!=token||(headers.TryGetValue("Sec-Fetch-Site",out fetch)&&fetch!="same-origin")){Respond(stream,403,"text/plain","Forbidden");return;}
@@ -108,6 +129,9 @@ internal static class Nexus {
                 }
                 object result;try{result=Api(q);}catch(Exception e){result=Result(false,e.Message);}
                 Respond(stream,200,"application/json; charset=utf-8",Json.Serialize(result));return;
+            }
+            if(path=="/favicon.ico"||path=="/favicon.ico?v=1.2.2"){
+                RespondBytes(stream,200,"image/x-icon",File.ReadAllBytes(Path.Combine(Root,"source","nexus.ico")));return;
             }
             string name,content;
             switch(path) {
@@ -132,7 +156,7 @@ internal static class Nexus {
     static object Result(bool ok,string msg){return new {ok=ok,result=msg};}
     static object Api(Dictionary<string,string> q) {
         switch(Get(q,"action")){
-            case "health":return new {ok=true,result="NEXUS Media Player",version="1.0.0"};
+            case "health":return new {ok=true,result="NEXUS Media Player",version=UpdateSetup.CurrentVersion};
             case "shutdown":stopping=true;return Result(true,"Closing player.");
             case "twitch-activate":
                 string code=Get(q,"code");

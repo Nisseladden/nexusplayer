@@ -12,7 +12,7 @@ internal static class EngineSetup {
     const string Url="https://github.com/streamlink/windows-builds/releases/download/8.6.3-1/streamlink-8.6.3-1-py315-x86_64.zip";
     const string Digest="3b1f1470d4b135080a8107ca2917379ca3ff5acadbcdc215568b79eea1450497";
     static readonly object Gate=new object();
-    static readonly string Tools=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"tools");
+    static readonly string Tools=Path.Combine(UpdateSetup.InstallRoot,"tools");
     static bool busy,closed;static string message="Local engine is optional; install it to use Streamlink.";static int percent;
     static WebClient current;
     static bool Ready(){return File.Exists(Path.Combine(Tools,"streamlink","bin","streamlink.exe"))&&File.Exists(Path.Combine(Tools,"streamlink","ffmpeg","ffmpeg.exe"));}
